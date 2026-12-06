@@ -4,6 +4,8 @@
 
 **Real-Time Fleet Management & Live Shipment Telemetry SaaS Platform**
 
+**Live Demo:** https://kargotrack-six.vercel.app (frontend demo with sample data; demo account on login page where shown)
+
 Modern dark-mode logistics command center powered by Google Maps, Socket.IO real-time telemetry streaming, separated User & Machine-to-Machine Ingest authentication, and PostgreSQL + Drizzle ORM.
 
 <p>
