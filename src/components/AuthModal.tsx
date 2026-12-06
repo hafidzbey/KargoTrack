@@ -2,6 +2,7 @@
 import { Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 import { api, setAuthToken } from '../lib/api';
 import type { AuthUser } from '../types';
+import { DEMO_EMAIL, DEMO_PASSWORD, DEMO_USER } from '../lib/demoData';
 
 interface AuthModalProps {
   open: boolean;
@@ -37,8 +38,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
 
   if (!open) return null;
 
+  const loginAsDemo = () => {
+    // Frontend-only demo: no backend token issued.
+    setAuthToken(null);
+    onAuthenticated(DEMO_USER);
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'login' && email.trim().toLowerCase() === DEMO_EMAIL && password === DEMO_PASSWORD) {
+      loginAsDemo();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -224,6 +236,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onClose, onAuthentic
                 : 'Sign In'}
           </button>
         </form>
+
+        <div className="mt-4 px-3 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-xs text-emerald-700 dark:text-emerald-200 space-y-2">
+          <div>
+            Demo account: demo@kargotrack.local / demo1234
+            <span className="block opacity-80">One click, no registration — explores with labeled sample shipments.</span>
+          </div>
+          <button
+            type="button"
+            onClick={loginAsDemo}
+            className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer"
+          >
+            Log in as Demo
+          </button>
+        </div>
       </div>
     </div>
   );

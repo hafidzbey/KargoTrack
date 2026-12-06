@@ -11,6 +11,7 @@ import { TrackingList } from './components/TrackingList';
 import { api, setAuthToken } from './lib/api';
 import { createFleetSocket } from './lib/socket';
 import { domainConfig } from './config/domainConfig';
+import { DEMO_CUSTOMERS, DEMO_INBOX, DEMO_SHIPMENTS, DEMO_STATS, isDemoUser } from './lib/demoData';
 import type {
   AuthUser,
   CustomerItem,
@@ -36,6 +37,7 @@ export default function App() {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [inboxMessages, setInboxMessages] = useState<InboxMessageItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sampleMode, setSampleMode] = useState(false);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,15 +69,38 @@ export default function App() {
         api.getInbox(),
       ]);
       setStorageMode(healthRes.storage);
-      setShipments(shipmentsRes.shipments);
-      setStats(statsRes.stats);
-      setCustomers(customersRes.customers);
-      setInboxMessages(inboxRes.messages);
-      if (shipmentsRes.shipments.length > 0) {
-        setSelectedId((prev) => prev ?? shipmentsRes.shipments[0].id);
+      const empty =
+        shipmentsRes.shipments.length === 0 &&
+        statsRes.stats.length === 0 &&
+        customersRes.customers.length === 0 &&
+        inboxRes.messages.length === 0;
+      if (empty) {
+        // API reachable but empty: show labeled sample data instead of blank panels.
+        setSampleMode(true);
+        setShipments(DEMO_SHIPMENTS);
+        setStats(DEMO_STATS);
+        setCustomers(DEMO_CUSTOMERS);
+        setInboxMessages(DEMO_INBOX);
+        setSelectedId((prev) => prev ?? DEMO_SHIPMENTS[0].id);
+      } else {
+        setSampleMode(false);
+        setShipments(shipmentsRes.shipments);
+        setStats(statsRes.stats);
+        setCustomers(customersRes.customers);
+        setInboxMessages(inboxRes.messages);
+        if (shipmentsRes.shipments.length > 0) {
+          setSelectedId((prev) => prev ?? shipmentsRes.shipments[0].id);
+        }
       }
     } catch (err) {
       console.error('Failed to load workspace data:', err);
+      // API unreachable (e.g. static Vercel deploy): labeled sample data.
+      setSampleMode(true);
+      setShipments((prev) => (prev.length ? prev : DEMO_SHIPMENTS));
+      setStats((prev) => (prev.length ? prev : DEMO_STATS));
+      setCustomers((prev) => (prev.length ? prev : DEMO_CUSTOMERS));
+      setInboxMessages((prev) => (prev.length ? prev : DEMO_INBOX));
+      setSelectedId((prev) => prev ?? DEMO_SHIPMENTS[0].id);
     } finally {
       setLoading(false);
     }
@@ -214,6 +239,10 @@ export default function App() {
   };
 
   const handleMarkMessageRead = async (id: number) => {
+    if (isDemoUser(user) || sampleMode) {
+      setInboxMessages((prev) => prev.map((m) => (m.id === id ? { ...m, unread: false } : m)));
+      return;
+    }
     if (!user) {
       setAuthModalOpen(true);
       return;
@@ -241,6 +270,12 @@ export default function App() {
         onSelectNotifications={() => setActiveTab('inbox')}
         onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
       />
+
+      {(sampleMode || isDemoUser(user)) && (
+        <div className="px-4 py-1.5 text-center text-[11px] bg-emerald-950 border-b border-emerald-500/40 text-emerald-100">
+          Demo mode — labeled sample data only (demo@kargotrack.local / demo1234). Real login is unchanged.
+        </div>
+      )}
 
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0">
@@ -315,7 +350,17 @@ export default function App() {
       <AuthModal
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={(u) => setUser(u)}
+        onAuthenticated={(u) => {
+          setUser(u);
+          if (isDemoUser(u)) {
+            setSampleMode(true);
+            setShipments((prev) => (prev.length ? prev : DEMO_SHIPMENTS));
+            setStats((prev) => (prev.length ? prev : DEMO_STATS));
+            setCustomers((prev) => (prev.length ? prev : DEMO_CUSTOMERS));
+            setInboxMessages((prev) => (prev.length ? prev : DEMO_INBOX));
+            setSelectedId((prev) => prev ?? DEMO_SHIPMENTS[0].id);
+          }
+        }}
       />
 
       <NewShipmentModal

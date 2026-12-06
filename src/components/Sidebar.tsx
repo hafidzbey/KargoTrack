@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthUser, NavTab } from '../types';
+import managerAvatar from '../assets/images/avatar_manager_1795325384322.jpg';
+import promoTruck from '../assets/images/promo_truck_3d_1795325384265.jpg';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -70,7 +72,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const displayName = user?.name || 'Sohan Talukder';
   const displayTitle = user?.title || 'Founder of JalurKargo';
-  const avatarSrc = user?.avatarUrl || '/src/assets/images/avatar_manager_1795325384322.jpg';
+  const avatarSrc =
+    user?.avatarUrl && !user.avatarUrl.startsWith('/src/') ? user.avatarUrl : managerAvatar;
 
   const content = (
     <div className="flex flex-col h-full bg-[var(--m3-surface)] dark:bg-[#0D0E11] border-r border-[var(--m3-outline-variant)] dark:border-white/[0.08] select-none">
@@ -213,7 +216,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="rounded-2xl bg-[var(--m3-surface-container-low)] dark:bg-[#131519] border border-[var(--m3-outline-variant)] dark:border-white/[0.08] p-3.5 overflow-hidden">
             <div className="w-full h-24 rounded-xl bg-[#141619] overflow-hidden mb-3 flex items-center justify-center">
               <img
-                src="/src/assets/images/promo_truck_3d_1795325384265.jpg"
+                src={promoTruck}
                 alt="JalurKargo Pro Fleet Illustration"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover scale-105"

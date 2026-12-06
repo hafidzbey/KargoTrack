@@ -15,6 +15,7 @@ import {
   Plus,
 } from 'lucide-react';
 import type { ShipmentItem } from '../types';
+import driverAvatar from '../assets/images/avatar_driver_1795325383900.jpg';
 
 interface FleetMapPanelProps {
   shipments: ShipmentItem[];
@@ -607,7 +608,11 @@ export const FleetMapPanel: React.FC<FleetMapPanelProps> = ({
         <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-[var(--m3-outline-variant)] dark:border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src={active.driver?.avatarUrl || '/src/assets/images/avatar_driver_1795325383900.jpg'}
+              src={
+                active.driver?.avatarUrl && !active.driver.avatarUrl.startsWith('/src/')
+                  ? active.driver.avatarUrl
+                  : driverAvatar
+              }
               alt={active.driver?.name || 'Driver'}
               referrerPolicy="no-referrer"
               className="w-9 h-9 rounded-full object-cover border border-[var(--m3-outline-variant)] dark:border-white/15 shrink-0"
