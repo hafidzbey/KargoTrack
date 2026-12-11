@@ -4,6 +4,7 @@ import type {
   CustomerItem,
   DriverInfo,
   DriverStatItem,
+  FleetAnalytics,
   InboxMessageItem,
   ShipmentItem,
   ShipmentStatus,
@@ -150,4 +151,6 @@ export const api = {
     request<{ message: InboxMessageItem }>(`/api/inbox/${id}/read`, {
       method: 'PATCH',
     }),
+
+  getFleetAnalytics: () => request<FleetAnalytics>('/api/analytics/fleet'),
 };

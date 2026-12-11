@@ -122,3 +122,30 @@ export interface TelemetryUpdatePayload {
   dropoffEta: string;
 }
 
+export interface FleetStatusBucket {
+  status: ShipmentStatus;
+  count: number;
+  pct: number;
+}
+
+export interface FleetLane {
+  lane: string;
+  count: number;
+}
+
+export interface FleetDriverLoad {
+  driver: string;
+  count: number;
+}
+
+export interface FleetAnalytics {
+  dataSource: 'postgres' | 'memory';
+  totalShipments: number;
+  statusDistribution: FleetStatusBucket[];
+  avgProgressPct: number;
+  deliveredPct: number;
+  topLanes: FleetLane[];
+  driverLoad: FleetDriverLoad[];
+  generatedAt: string;
+}
+

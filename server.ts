@@ -1498,6 +1498,94 @@ async function startServer() {
     }
   });
 
+  // =========================================================
+  // 5. FLEET ANALYTICS (derived from live shipments — no extra tables)
+  // =========================================================
+  // Aggregates the current shipment roster into operational signals: status
+  // mix, delivery progress, busiest origin→destination lanes, and driver load.
+  // Computed server-side so the client stays a thin renderer, and it works in
+  // both PostgreSQL and memory storage modes via fetchFullShipments().
+  app.get('/api/analytics/fleet', async (_req, res) => {
+    try {
+      const shipments = await fetchFullShipments();
+      const total = shipments.length;
+
+      if (total === 0) {
+        res.json({
+          dataSource: getDb() ? 'postgres' : 'memory',
+          totalShipments: 0,
+          statusDistribution: [],
+          avgProgressPct: 0,
+          deliveredPct: 0,
+          topLanes: [],
+          driverLoad: [],
+          generatedAt: new Date().toISOString(),
+        });
+        return;
+      }
+
+      // 1. Status distribution
+      const statusCounts = new Map<string, number>();
+      for (const s of shipments) {
+        statusCounts.set(s.status, (statusCounts.get(s.status) ?? 0) + 1);
+      }
+      const statusDistribution = [...statusCounts.entries()]
+        .map(([status, count]) => ({
+          status,
+          count,
+          pct: Math.round((count / total) * 1000) / 10,
+        }))
+        .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
+
+      // 2. Average delivery progress across the active fleet
+      const avgProgressPct =
+        Math.round(
+          (shipments.reduce((sum, s) => sum + s.progressPct, 0) / total) * 10
+        ) / 10;
+
+      // 3. Delivered share
+      const delivered = shipments.filter((s) => s.status === 'DELIVERED').length;
+
+      // 4. Busiest origin→destination lanes
+      const laneCounts = new Map<string, number>();
+      for (const s of shipments) {
+        const lane = `${s.originCity} → ${s.destCity}`;
+        laneCounts.set(lane, (laneCounts.get(lane) ?? 0) + 1);
+      }
+      const topLanes = [...laneCounts.entries()]
+        .map(([lane, count]) => ({ lane, count }))
+        .sort((a, b) => b.count - a.count || a.lane.localeCompare(b.lane))
+        .slice(0, 5);
+
+      // 5. Driver load (shipments assigned per driver)
+      const driverCounts = new Map<string, number>();
+      for (const s of shipments) {
+        if (s.driver) {
+          const key = s.driver.name;
+          driverCounts.set(key, (driverCounts.get(key) ?? 0) + 1);
+        }
+      }
+      const driverLoad = [...driverCounts.entries()]
+        .map(([driver, count]) => ({ driver, count }))
+        .sort((a, b) => b.count - a.count || a.driver.localeCompare(b.driver))
+        .slice(0, 5);
+
+      res.json({
+        dataSource: getDb() ? 'postgres' : 'memory',
+        totalShipments: total,
+        statusDistribution,
+        avgProgressPct,
+        deliveredPct: Math.round((delivered / total) * 1000) / 10,
+        topLanes,
+        driverLoad,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('Fleet analytics error:', err);
+      res.status(500).json({ error: 'Failed to compute fleet analytics.' });
+    }
+  });
+
   // Return JSON 404 for unknown API routes before SPA HTML fallback
   app.use('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });

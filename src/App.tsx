@@ -2,6 +2,7 @@
 import { Check, X } from 'lucide-react';
 import { AuthModal } from './components/AuthModal';
 import { DriverStatsPanel } from './components/DriverStatsPanel';
+import { FleetAnalyticsCard } from './components/FleetAnalyticsCard';
 import { FleetMapPanel } from './components/FleetMapPanel';
 import { SecondaryViews } from './components/SecondaryViews';
 import { NewShipmentModal, ShipmentDetailModal } from './components/ShipmentModal';
@@ -16,12 +17,70 @@ import type {
   AuthUser,
   CustomerItem,
   DriverStatItem,
+  FleetAnalytics,
   InboxMessageItem,
   NavTab,
   ShipmentItem,
   ShipmentStatus,
   TelemetryUpdatePayload,
 } from './types';
+
+// Derive fleet analytics from a shipment roster locally. Mirrors the server's
+// /api/analytics/fleet aggregation so the dashboard card stays populated in
+// sample/demo mode and whenever the analytics endpoint is unreachable.
+function computeFleetAnalytics(
+  shipments: ShipmentItem[],
+  dataSource: 'postgres' | 'memory'
+): FleetAnalytics {
+  const total = shipments.length;
+  const statusCounts = new Map<ShipmentStatus, number>();
+  for (const s of shipments) {
+    statusCounts.set(s.status, (statusCounts.get(s.status) ?? 0) + 1);
+  }
+  const statusDistribution = [...statusCounts.entries()]
+    .map(([status, count]) => ({
+      status,
+      count,
+      pct: total ? Math.round((count / total) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status));
+
+  const laneCounts = new Map<string, number>();
+  for (const s of shipments) {
+    const lane = `${s.originCity} → ${s.destCity}`;
+    laneCounts.set(lane, (laneCounts.get(lane) ?? 0) + 1);
+  }
+  const topLanes = [...laneCounts.entries()]
+    .map(([lane, count]) => ({ lane, count }))
+    .sort((a, b) => b.count - a.count || a.lane.localeCompare(b.lane))
+    .slice(0, 5);
+
+  const driverCounts = new Map<string, number>();
+  for (const s of shipments) {
+    if (s.driver) {
+      driverCounts.set(s.driver.name, (driverCounts.get(s.driver.name) ?? 0) + 1);
+    }
+  }
+  const driverLoad = [...driverCounts.entries()]
+    .map(([driver, count]) => ({ driver, count }))
+    .sort((a, b) => b.count - a.count || a.driver.localeCompare(b.driver))
+    .slice(0, 5);
+
+  const delivered = shipments.filter((s) => s.status === 'DELIVERED').length;
+
+  return {
+    dataSource,
+    totalShipments: total,
+    statusDistribution,
+    avgProgressPct: total
+      ? Math.round((shipments.reduce((sum, s) => sum + s.progressPct, 0) / total) * 10) / 10
+      : 0,
+    deliveredPct: total ? Math.round((delivered / total) * 1000) / 10 : 0,
+    topLanes,
+    driverLoad,
+    generatedAt: new Date().toISOString(),
+  };
+}
 
 export default function App() {
   const [isDark, setIsDark] = useState(true);
@@ -36,6 +95,7 @@ export default function App() {
   const [stats, setStats] = useState<DriverStatItem[]>([]);
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [inboxMessages, setInboxMessages] = useState<InboxMessageItem[]>([]);
+  const [fleetAnalytics, setFleetAnalytics] = useState<FleetAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [sampleMode, setSampleMode] = useState(false);
 
@@ -81,6 +141,7 @@ export default function App() {
         setStats(DEMO_STATS);
         setCustomers(DEMO_CUSTOMERS);
         setInboxMessages(DEMO_INBOX);
+        setFleetAnalytics(computeFleetAnalytics(DEMO_SHIPMENTS, healthRes.storage));
         setSelectedId((prev) => prev ?? DEMO_SHIPMENTS[0].id);
       } else {
         setSampleMode(false);
@@ -88,6 +149,7 @@ export default function App() {
         setStats(statsRes.stats);
         setCustomers(customersRes.customers);
         setInboxMessages(inboxRes.messages);
+        setFleetAnalytics(computeFleetAnalytics(shipmentsRes.shipments, healthRes.storage));
         if (shipmentsRes.shipments.length > 0) {
           setSelectedId((prev) => prev ?? shipmentsRes.shipments[0].id);
         }
@@ -96,11 +158,13 @@ export default function App() {
       console.error('Failed to load workspace data:', err);
       // API unreachable (e.g. static Vercel deploy): labeled sample data.
       setSampleMode(true);
-      setShipments((prev) => (prev.length ? prev : DEMO_SHIPMENTS));
+      const roster = shipments.length ? shipments : DEMO_SHIPMENTS;
+      setShipments(roster);
       setStats((prev) => (prev.length ? prev : DEMO_STATS));
       setCustomers((prev) => (prev.length ? prev : DEMO_CUSTOMERS));
       setInboxMessages((prev) => (prev.length ? prev : DEMO_INBOX));
-      setSelectedId((prev) => prev ?? DEMO_SHIPMENTS[0].id);
+      setFleetAnalytics(computeFleetAnalytics(roster, 'memory'));
+      setSelectedId((prev) => prev ?? roster[0].id);
     } finally {
       setLoading(false);
     }
@@ -323,6 +387,8 @@ export default function App() {
                 stats={stats}
                 onExpandClick={() => setActiveTab('dashboard')}
               />
+
+              <FleetAnalyticsCard analytics={fleetAnalytics} />
             </div>
           </main>
         ) : (
